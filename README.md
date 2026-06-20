@@ -4,8 +4,8 @@ TrackLite is a production-inspired Android analytics SDK built as a learning-foc
 library. It explores the design choices behind tools such as Firebase Analytics, Mixpanel,
 Amplitude, and PostHog without depending on a real analytics backend.
 
-> **Project status:** Phase 1 — SDK foundation. The public API and sample integration compile;
-> durable event storage and delivery will be added in later phases.
+> **Project status:** Phase 2 — event storage. Events are persisted in a Room-backed local queue;
+> backend delivery will be added in Phase 3.
 
 ## Why TrackLite exists
 
@@ -14,14 +14,18 @@ host apps, events must survive process death and unreliable networks, background
 Android limits, and implementation details must remain private. TrackLite makes those decisions
 visible in a focused portfolio project.
 
-## Phase 1 features
+## Current features
 
 - Independent Android library module with a minimal public API
 - Validated SDK configuration and public event model
 - Internal manager hidden behind a process-wide facade
 - Compose sample app that consumes the library through a Gradle project dependency
 - Placeholder analytics dashboard and demo event action
-- Initial unit coverage for configuration defaults and validation
+- Room-backed event queue with exported versioned schema
+- JSON property payloads and explicit delivery status
+- Ordered pending-event reads and observable queue state with `Flow`
+- Repository and queue boundaries ready for the upload pipeline
+- JVM tests plus Room instrumentation tests on Android SQLite
 
 ## Project structure
 
@@ -80,7 +84,8 @@ TrackLite public facade
       ↓
 Internal TrackLiteManager
       ↓
-Repository → Room queue → WorkManager → Analytics API  (planned)
+Repository → Room queue → WorkManager → Analytics API
+                ✅            planned         planned
 ```
 
 Only the facade, configuration, and event model are public. Storage, networking, scheduling, and
@@ -88,9 +93,10 @@ delivery will remain implementation details so they can evolve without breaking 
 
 ## Event lifecycle
 
-The completed SDK will validate an event, enrich it with user context, persist it to Room, upload it
-in bounded batches, and update its delivery status. Phase 1 currently validates and creates the
-in-memory event representation; it deliberately does not promise persistence yet.
+`TrackLite.track()` validates and creates an immutable event, snapshots its user and property
+context, and dispatches a Room insert on the SDK IO scope. The event enters the queue as `PENDING`.
+Room remains the source of truth for later `SENDING`, `SENT`, and `FAILED` transitions. Uploading is
+intentionally deferred to Phase 3.
 
 ## Retry and batching strategy
 
@@ -109,15 +115,17 @@ placeholder values in Phase 5.
 ```bash
 ./gradlew :tracklite:testDebugUnitTest :sample-app:testDebugUnitTest
 ./gradlew :tracklite:assembleDebug :sample-app:assembleDebug
+./gradlew :tracklite:connectedDebugAndroidTest
 ```
 
 ## Roadmap
 
-1. SDK foundation — library, public API, sample shell
-2. Room-backed event queue and repository contracts
+1. ✅ SDK foundation — library, public API, sample shell
+2. ✅ Room-backed event queue and repository contracts
 3. Fake server, batching, and upload pipeline
 4. Exponential retry and WorkManager scheduling
 5. Network awareness, user tools, statistics, and live dashboard
 6. Complete open-source documentation and GitHub Actions CI
 
-See [Phase 1 Summary](docs/PHASE_1_SUMMARY.md) for the current learning notes.
+See the [Phase 1 Summary](docs/PHASE_1_SUMMARY.md) and
+[Phase 2 Summary](docs/PHASE_2_SUMMARY.md) for learning notes.

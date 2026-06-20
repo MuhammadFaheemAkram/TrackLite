@@ -2,22 +2,36 @@ package dev.tracklite.sdk.internal
 
 import android.content.Context
 import android.util.Log
+import dev.tracklite.sdk.internal.database.TrackLiteDatabaseProvider
+import dev.tracklite.sdk.internal.mapper.EventMapper
+import dev.tracklite.sdk.internal.queue.RoomEventQueue
+import dev.tracklite.sdk.internal.repository.DefaultEventRepository
+import dev.tracklite.sdk.internal.repository.EventRepository
 import dev.tracklite.sdk.model.TrackLiteConfig
 import dev.tracklite.sdk.model.TrackLiteEvent
 import java.util.UUID
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Internal coordinator behind the stable public facade.
  *
- * Phase 1 keeps events in memory only long enough to demonstrate the API boundary. Room-backed
- * persistence replaces this placeholder in Phase 2.
+ * Event creation is synchronous and inexpensive; durable Room writes run on the SDK's IO scope so
+ * callers never perform database work on the main thread.
  */
 internal class TrackLiteManager(
     context: Context,
     private val config: TrackLiteConfig,
+    private val repository: EventRepository = createRepository(context),
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val applicationContext = context.applicationContext
     private val stateLock = Any()
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     @Volatile
     private var currentUserId: String? = null
@@ -36,7 +50,11 @@ internal class TrackLiteManager(
             userId = currentUserId,
             properties = properties.toMap(),
         )
-        debug("Captured ${event.eventName}; persistence arrives in Phase 2")
+        scope.launch {
+            runCatching { repository.saveEvent(event) }
+                .onSuccess { debug("Queued ${event.eventName}") }
+                .onFailure { error -> debug("Failed to queue ${event.eventName}", error) }
+        }
     }
 
     fun setUserId(userId: String) {
@@ -67,6 +85,7 @@ internal class TrackLiteManager(
             closed = true
             currentUserId = null
         }
+        scope.cancel()
         debug("SDK shut down")
     }
 
@@ -74,13 +93,26 @@ internal class TrackLiteManager(
         check(!closed) { "TrackLite has been shut down" }
     }
 
-    private fun debug(message: String) {
+    private fun debug(message: String, throwable: Throwable? = null) {
         if (config.debugMode) {
-            Log.d(LOG_TAG, "${applicationContext.packageName}: $message")
+            val taggedMessage = "${applicationContext.packageName}: $message"
+            if (throwable == null) {
+                Log.d(LOG_TAG, taggedMessage)
+            } else {
+                Log.e(LOG_TAG, taggedMessage, throwable)
+            }
         }
     }
 
     private companion object {
         const val LOG_TAG = "TrackLite"
+
+        fun createRepository(context: Context): EventRepository {
+            val eventDao = TrackLiteDatabaseProvider.get(context).eventDao()
+            return DefaultEventRepository(
+                eventQueue = RoomEventQueue(eventDao),
+                eventMapper = EventMapper(),
+            )
+        }
     }
 }
