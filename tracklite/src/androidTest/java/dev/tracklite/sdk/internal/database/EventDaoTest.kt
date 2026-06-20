@@ -69,10 +69,29 @@ class EventDaoTest {
     fun retryFailedEventsReturnsThemToPending() = runTest {
         dao.insert(event(id = "event-1", status = EventStatus.FAILED, retryCount = 2))
 
-        assertEquals(1, dao.retryFailedEvents())
+        assertEquals(1, dao.retryFailedEvents(maxRetryCount = 4))
 
         assertEquals(EventStatus.PENDING, dao.getEvent("event-1")?.status)
         assertEquals(2, dao.getEvent("event-1")?.retryCount)
+    }
+
+    @Test
+    fun retryLimitLeavesExhaustedEventsFailed() = runTest {
+        dao.insert(event(id = "event-1", status = EventStatus.FAILED, retryCount = 4))
+
+        assertEquals(0, dao.retryFailedEvents(maxRetryCount = 4))
+
+        assertEquals(EventStatus.FAILED, dao.getEvent("event-1")?.status)
+        assertEquals(0, dao.countRetryableFailedEvents(maxRetryCount = 4))
+    }
+
+    @Test
+    fun recoverSendingEventsReturnsInterruptedWorkToPending() = runTest {
+        dao.insert(event(id = "event-1", status = EventStatus.SENDING))
+
+        assertEquals(1, dao.recoverSendingEvents())
+
+        assertEquals(EventStatus.PENDING, dao.getEvent("event-1")?.status)
     }
 
     @Test

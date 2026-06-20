@@ -3,13 +3,11 @@ package dev.tracklite.sdk.internal
 import android.content.Context
 import android.util.Log
 import dev.tracklite.sdk.internal.database.TrackLiteDatabaseProvider
-import dev.tracklite.sdk.internal.dispatcher.EventUploadManager
 import dev.tracklite.sdk.internal.mapper.EventMapper
-import dev.tracklite.sdk.internal.network.AnalyticsApi
-import dev.tracklite.sdk.internal.network.FakeAnalyticsApi
 import dev.tracklite.sdk.internal.queue.RoomEventQueue
 import dev.tracklite.sdk.internal.repository.DefaultEventRepository
 import dev.tracklite.sdk.internal.repository.EventRepository
+import dev.tracklite.sdk.internal.worker.UploadScheduler
 import dev.tracklite.sdk.model.TrackLiteConfig
 import dev.tracklite.sdk.model.TrackLiteEvent
 import java.util.UUID
@@ -32,18 +30,13 @@ internal class TrackLiteManager(
     context: Context,
     private val config: TrackLiteConfig,
     private val repository: EventRepository = createRepository(context),
-    analyticsApi: AnalyticsApi = FakeAnalyticsApi(),
+    private val uploadScheduler: UploadScheduler = UploadScheduler(context),
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val applicationContext = context.applicationContext
     private val stateLock = Any()
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val commandQueue = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
-    private val uploadManager = EventUploadManager(
-        repository = repository,
-        analyticsApi = analyticsApi,
-        batchSize = config.batchSize,
-    )
 
     @Volatile
     private var currentUserId: String? = null
@@ -52,6 +45,7 @@ internal class TrackLiteManager(
     private var closed: Boolean = false
 
     init {
+        uploadScheduler.schedulePeriodic(config)
         scope.launch {
             for (command in commandQueue) {
                 try {
@@ -102,11 +96,8 @@ internal class TrackLiteManager(
     fun flush() {
         ensureActive()
         enqueueCommand {
-            val summary = uploadManager.uploadPendingEvents()
-            debug(
-                "Flush completed: ${summary.sentCount} sent, " +
-                    "${summary.failedCount} failed in ${summary.batchCount} batches",
-            )
+            uploadScheduler.enqueueImmediate(config)
+            debug("Immediate flush scheduled")
         }
     }
 
@@ -118,6 +109,7 @@ internal class TrackLiteManager(
         }
         commandQueue.close()
         scope.cancel()
+        uploadScheduler.cancelAll()
         debug("SDK shut down")
     }
 

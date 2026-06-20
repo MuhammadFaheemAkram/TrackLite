@@ -3,7 +3,6 @@ package dev.tracklite.sdk.internal.dispatcher
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.tracklite.sdk.internal.TrackLiteManager
 import dev.tracklite.sdk.internal.database.EventStatus
 import dev.tracklite.sdk.internal.database.TrackLiteDatabase
 import dev.tracklite.sdk.internal.mapper.EventMapper
@@ -11,12 +10,7 @@ import dev.tracklite.sdk.internal.network.FakeAnalyticsApi
 import dev.tracklite.sdk.internal.queue.RoomEventQueue
 import dev.tracklite.sdk.internal.repository.DefaultEventRepository
 import dev.tracklite.sdk.model.TrackLiteEvent
-import dev.tracklite.sdk.model.TrackLiteConfig
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -67,28 +61,6 @@ class EventUploadManagerIntegrationTest {
         assertEquals(1, result.failedCount)
         assertEquals(EventStatus.FAILED, database.eventDao().getEvent("event-1")?.status)
         assertEquals(1, database.eventDao().getEvent("event-1")?.retryCount)
-    }
-
-    @Test
-    fun trackThenFlushSerializesPersistenceBeforeUpload() = runBlocking {
-        val sdkManager = TrackLiteManager(
-            context = ApplicationProvider.getApplicationContext(),
-            config = TrackLiteConfig(apiKey = "test", batchSize = 20),
-            repository = repository,
-            analyticsApi = FakeAnalyticsApi(failureRate = 0.0, networkDelayMillis = 0L),
-            dispatcher = Dispatchers.IO,
-        )
-
-        sdkManager.track("button_clicked", mapOf("screen" to "Home"))
-        sdkManager.flush()
-
-        val sentEvents = withTimeout(5_000L) {
-            database.eventDao()
-                .observeEventsByStatus(EventStatus.SENT)
-                .first { events -> events.size == 1 }
-        }
-        assertEquals(1, sentEvents.size)
-        sdkManager.shutdown()
     }
 
     private fun manager(failureRate: Double) = EventUploadManager(

@@ -55,11 +55,35 @@ internal interface EventDao {
         """
         UPDATE events
         SET status = :pendingStatus
-        WHERE status = :failedStatus
+        WHERE status = :failedStatus AND retryCount < :maxRetryCount
         """,
     )
     suspend fun retryFailedEvents(
+        maxRetryCount: Int,
         failedStatus: EventStatus = EventStatus.FAILED,
+        pendingStatus: EventStatus = EventStatus.PENDING,
+    ): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM events
+        WHERE status = :failedStatus AND retryCount < :maxRetryCount
+        """,
+    )
+    suspend fun countRetryableFailedEvents(
+        maxRetryCount: Int,
+        failedStatus: EventStatus = EventStatus.FAILED,
+    ): Int
+
+    @Query(
+        """
+        UPDATE events
+        SET status = :pendingStatus
+        WHERE status = :sendingStatus
+        """,
+    )
+    suspend fun recoverSendingEvents(
+        sendingStatus: EventStatus = EventStatus.SENDING,
         pendingStatus: EventStatus = EventStatus.PENDING,
     ): Int
 

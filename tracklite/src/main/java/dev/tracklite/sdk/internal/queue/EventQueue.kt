@@ -16,5 +16,9 @@ internal interface EventQueue {
 
     suspend fun markFailed(ids: List<String>): Int
 
-    suspend fun retryFailed(): Int
+    suspend fun retryFailed(maxRetryCount: Int): Int
+
+    suspend fun countRetryableFailed(maxRetryCount: Int): Int
+
+    suspend fun recoverSending(): Int
 }

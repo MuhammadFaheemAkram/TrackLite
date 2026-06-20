@@ -30,5 +30,11 @@ internal class DefaultEventRepository(
     override suspend fun markFailed(eventIds: List<String>): Int =
         eventQueue.markFailed(eventIds)
 
-    override suspend fun retryFailedEvents(): Int = eventQueue.retryFailed()
+    override suspend fun retryFailedEvents(maxRetryCount: Int): Int =
+        eventQueue.retryFailed(maxRetryCount)
+
+    override suspend fun countRetryableFailedEvents(maxRetryCount: Int): Int =
+        eventQueue.countRetryableFailed(maxRetryCount)
+
+    override suspend fun recoverSendingEvents(): Int = eventQueue.recoverSending()
 }

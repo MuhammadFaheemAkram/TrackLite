@@ -12,6 +12,7 @@ class TrackLiteConfigTest {
 
         assertEquals(20, config.batchSize)
         assertEquals(15, config.flushIntervalMinutes)
+        assertEquals(4, config.maxRetryCount)
         assertEquals(false, config.debugMode)
     }
 
@@ -19,6 +20,20 @@ class TrackLiteConfigTest {
     fun `blank api key is rejected`() {
         assertThrows(IllegalArgumentException::class.java) {
             TrackLiteConfig(apiKey = " ")
+        }
+    }
+
+    @Test
+    fun `periodic interval below WorkManager minimum is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            TrackLiteConfig(apiKey = "key", flushIntervalMinutes = 14)
+        }
+    }
+
+    @Test
+    fun `non-positive retry limit is rejected`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            TrackLiteConfig(apiKey = "key", maxRetryCount = 0)
         }
     }
 }

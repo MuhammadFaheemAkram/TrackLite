@@ -68,12 +68,16 @@ class DefaultEventRepositoryTest {
         coEvery { queue.markSending(ids) } returns 1
         coEvery { queue.markSent(ids) } returns 1
         coEvery { queue.markFailed(ids) } returns 1
-        coEvery { queue.retryFailed() } returns 1
+        coEvery { queue.retryFailed(4) } returns 1
+        coEvery { queue.countRetryableFailed(4) } returns 1
+        coEvery { queue.recoverSending() } returns 1
 
         assertEquals(1, repository.markSending(ids))
         assertEquals(1, repository.markSent(ids))
         assertEquals(1, repository.markFailed(ids))
-        assertEquals(1, repository.retryFailedEvents())
+        assertEquals(1, repository.retryFailedEvents(4))
+        assertEquals(1, repository.countRetryableFailedEvents(4))
+        assertEquals(1, repository.recoverSendingEvents())
     }
 
     private fun testEvent() = TrackLiteEvent(

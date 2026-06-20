@@ -28,7 +28,13 @@ internal class RoomEventQueue(
     override suspend fun markFailed(ids: List<String>): Int =
         if (ids.isEmpty()) 0 else eventDao.markFailed(ids)
 
-    override suspend fun retryFailed(): Int = eventDao.retryFailedEvents()
+    override suspend fun retryFailed(maxRetryCount: Int): Int =
+        eventDao.retryFailedEvents(maxRetryCount)
+
+    override suspend fun countRetryableFailed(maxRetryCount: Int): Int =
+        eventDao.countRetryableFailedEvents(maxRetryCount)
+
+    override suspend fun recoverSending(): Int = eventDao.recoverSendingEvents()
 
     private suspend fun updateStatus(ids: List<String>, status: EventStatus): Int =
         if (ids.isEmpty()) 0 else eventDao.updateStatus(ids, status)

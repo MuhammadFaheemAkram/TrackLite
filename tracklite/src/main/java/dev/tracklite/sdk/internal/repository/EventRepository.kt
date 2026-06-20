@@ -17,5 +17,9 @@ internal interface EventRepository {
 
     suspend fun markFailed(eventIds: List<String>): Int
 
-    suspend fun retryFailedEvents(): Int
+    suspend fun retryFailedEvents(maxRetryCount: Int): Int
+
+    suspend fun countRetryableFailedEvents(maxRetryCount: Int): Int
+
+    suspend fun recoverSendingEvents(): Int
 }
