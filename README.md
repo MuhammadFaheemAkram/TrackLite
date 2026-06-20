@@ -1,0 +1,123 @@
+# TrackLite
+
+TrackLite is a production-inspired Android analytics SDK built as a learning-focused, reusable
+library. It explores the design choices behind tools such as Firebase Analytics, Mixpanel,
+Amplitude, and PostHog without depending on a real analytics backend.
+
+> **Project status:** Phase 1 — SDK foundation. The public API and sample integration compile;
+> durable event storage and delivery will be added in later phases.
+
+## Why TrackLite exists
+
+Analytics SDKs are compact systems with interesting constraints: their API must be effortless for
+host apps, events must survive process death and unreliable networks, background work must respect
+Android limits, and implementation details must remain private. TrackLite makes those decisions
+visible in a focused portfolio project.
+
+## Phase 1 features
+
+- Independent Android library module with a minimal public API
+- Validated SDK configuration and public event model
+- Internal manager hidden behind a process-wide facade
+- Compose sample app that consumes the library through a Gradle project dependency
+- Placeholder analytics dashboard and demo event action
+- Initial unit coverage for configuration defaults and validation
+
+## Project structure
+
+```text
+TrackLite/
+├── tracklite/      # Reusable Android library
+├── sample-app/     # Compose integration example
+└── docs/           # Architecture and phase learning notes
+```
+
+The sample app is a client of `:tracklite`; the library never depends on the sample.
+
+## Installation
+
+During local development, add the library module to an Android app:
+
+```kotlin
+dependencies {
+    implementation(project(":tracklite"))
+}
+```
+
+Publication coordinates will be introduced in a future release phase.
+
+## Usage
+
+```kotlin
+import dev.tracklite.sdk.TrackLite
+import dev.tracklite.sdk.model.TrackLiteConfig
+
+TrackLite.initialize(
+    context = applicationContext,
+    config = TrackLiteConfig(
+        apiKey = "demo_key",
+        debugMode = true,
+    ),
+)
+
+TrackLite.setUserId("user_123")
+TrackLite.track(
+    eventName = "screen_opened",
+    properties = mapOf("screen" to "Home"),
+)
+TrackLite.flush()
+```
+
+Call `TrackLite.clearUser()` when a user signs out and `TrackLite.shutdown()` when the SDK session
+should release its resources. Calls other than `initialize` require an active SDK session.
+
+## Architecture overview
+
+```text
+Host application
+      ↓
+TrackLite public facade
+      ↓
+Internal TrackLiteManager
+      ↓
+Repository → Room queue → WorkManager → Analytics API  (planned)
+```
+
+Only the facade, configuration, and event model are public. Storage, networking, scheduling, and
+delivery will remain implementation details so they can evolve without breaking integrations.
+
+## Event lifecycle
+
+The completed SDK will validate an event, enrich it with user context, persist it to Room, upload it
+in bounded batches, and update its delivery status. Phase 1 currently validates and creates the
+in-memory event representation; it deliberately does not promise persistence yet.
+
+## Retry and batching strategy
+
+Planned uploads will use the configured `batchSize` (20 by default). Transient failures will use
+bounded exponential backoff, while the local queue remains the source of truth until delivery is
+confirmed. The implementation lands in Phases 3 and 4.
+
+## Sample app
+
+Open the `sample-app` run configuration in Android Studio. Its dashboard confirms SDK
+initialization and exposes a **Track demo event** action. Live queue statistics replace the
+placeholder values in Phase 5.
+
+## Build and test
+
+```bash
+./gradlew :tracklite:testDebugUnitTest :sample-app:testDebugUnitTest
+./gradlew :tracklite:assembleDebug :sample-app:assembleDebug
+```
+
+## Roadmap
+
+1. SDK foundation — library, public API, sample shell
+2. Room-backed event queue and repository contracts
+3. Fake server, batching, and upload pipeline
+4. Exponential retry and WorkManager scheduling
+5. Network awareness, user tools, statistics, and live dashboard
+6. Complete open-source documentation and GitHub Actions CI
+
+See [Phase 1 Summary](docs/PHASE_1_SUMMARY.md) for the current learning notes.
