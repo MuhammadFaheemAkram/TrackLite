@@ -3,18 +3,23 @@ package dev.tracklite.sdk.internal
 import android.content.Context
 import android.util.Log
 import dev.tracklite.sdk.internal.database.TrackLiteDatabaseProvider
+import dev.tracklite.sdk.internal.dispatcher.EventUploadManager
 import dev.tracklite.sdk.internal.mapper.EventMapper
+import dev.tracklite.sdk.internal.network.AnalyticsApi
+import dev.tracklite.sdk.internal.network.FakeAnalyticsApi
 import dev.tracklite.sdk.internal.queue.RoomEventQueue
 import dev.tracklite.sdk.internal.repository.DefaultEventRepository
 import dev.tracklite.sdk.internal.repository.EventRepository
 import dev.tracklite.sdk.model.TrackLiteConfig
 import dev.tracklite.sdk.model.TrackLiteEvent
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /**
@@ -27,17 +32,38 @@ internal class TrackLiteManager(
     context: Context,
     private val config: TrackLiteConfig,
     private val repository: EventRepository = createRepository(context),
+    analyticsApi: AnalyticsApi = FakeAnalyticsApi(),
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val applicationContext = context.applicationContext
     private val stateLock = Any()
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val commandQueue = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
+    private val uploadManager = EventUploadManager(
+        repository = repository,
+        analyticsApi = analyticsApi,
+        batchSize = config.batchSize,
+    )
 
     @Volatile
     private var currentUserId: String? = null
 
     @Volatile
     private var closed: Boolean = false
+
+    init {
+        scope.launch {
+            for (command in commandQueue) {
+                try {
+                    command()
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Exception) {
+                    debug("SDK command failed", error)
+                }
+            }
+        }
+    }
 
     fun track(eventName: String, properties: Map<String, String>) {
         ensureActive()
@@ -50,10 +76,9 @@ internal class TrackLiteManager(
             userId = currentUserId,
             properties = properties.toMap(),
         )
-        scope.launch {
-            runCatching { repository.saveEvent(event) }
-                .onSuccess { debug("Queued ${event.eventName}") }
-                .onFailure { error -> debug("Failed to queue ${event.eventName}", error) }
+        enqueueCommand {
+            repository.saveEvent(event)
+            debug("Queued ${event.eventName}")
         }
     }
 
@@ -76,7 +101,13 @@ internal class TrackLiteManager(
 
     fun flush() {
         ensureActive()
-        debug("Flush requested; background uploads arrive in Phase 4")
+        enqueueCommand {
+            val summary = uploadManager.uploadPendingEvents()
+            debug(
+                "Flush completed: ${summary.sentCount} sent, " +
+                    "${summary.failedCount} failed in ${summary.batchCount} batches",
+            )
+        }
     }
 
     fun shutdown() {
@@ -85,12 +116,19 @@ internal class TrackLiteManager(
             closed = true
             currentUserId = null
         }
+        commandQueue.close()
         scope.cancel()
         debug("SDK shut down")
     }
 
     private fun ensureActive() {
         check(!closed) { "TrackLite has been shut down" }
+    }
+
+    private fun enqueueCommand(command: suspend () -> Unit) {
+        check(commandQueue.trySend(command).isSuccess) {
+            "TrackLite is not accepting new commands"
+        }
     }
 
     private fun debug(message: String, throwable: Throwable? = null) {

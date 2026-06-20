@@ -4,8 +4,8 @@ TrackLite is a production-inspired Android analytics SDK built as a learning-foc
 library. It explores the design choices behind tools such as Firebase Analytics, Mixpanel,
 Amplitude, and PostHog without depending on a real analytics backend.
 
-> **Project status:** Phase 2 — event storage. Events are persisted in a Room-backed local queue;
-> backend delivery will be added in Phase 3.
+> **Project status:** Phase 3 — analytics processing pipeline. Events persist locally, upload to a
+> configurable fake server in bounded batches, and retain explicit delivery outcomes.
 
 ## Why TrackLite exists
 
@@ -25,6 +25,11 @@ visible in a focused portfolio project.
 - JSON property payloads and explicit delivery status
 - Ordered pending-event reads and observable queue state with `Flow`
 - Repository and queue boundaries ready for the upload pipeline
+- Configurable event batching (`20` events by default)
+- Fake analytics API with artificial latency and configurable failure rate
+- DTO mapping isolated from public and persistence models
+- Serialized SDK commands so `track()` calls complete before a following `flush()`
+- All-or-retry batch acknowledgement with `SENDING`, `SENT`, and `FAILED` transitions
 - JVM tests plus Room instrumentation tests on Android SQLite
 
 ## Project structure
@@ -84,8 +89,10 @@ TrackLite public facade
       ↓
 Internal TrackLiteManager
       ↓
-Repository → Room queue → WorkManager → Analytics API
-                ✅            planned         planned
+Repository → Room queue → Upload manager → Analytics API
+     ✅            ✅              ✅               ✅ fake
+                                ↓
+                          WorkManager (planned)
 ```
 
 Only the facade, configuration, and event model are public. Storage, networking, scheduling, and
@@ -94,15 +101,16 @@ delivery will remain implementation details so they can evolve without breaking 
 ## Event lifecycle
 
 `TrackLite.track()` validates and creates an immutable event, snapshots its user and property
-context, and dispatches a Room insert on the SDK IO scope. The event enters the queue as `PENDING`.
-Room remains the source of truth for later `SENDING`, `SENT`, and `FAILED` transitions. Uploading is
-intentionally deferred to Phase 3.
+context, and queues a Room insert. The event enters the database as `PENDING`. `TrackLite.flush()`
+loads a finite snapshot, splits it into configured batches, marks each batch `SENDING`, maps it to
+the fake backend contract, and marks it `SENT` only after complete acknowledgement. Rejections,
+partial acknowledgements, and transport exceptions become `FAILED` without deleting the event.
 
 ## Retry and batching strategy
 
-Planned uploads will use the configured `batchSize` (20 by default). Transient failures will use
-bounded exponential backoff, while the local queue remains the source of truth until delivery is
-confirmed. The implementation lands in Phases 3 and 4.
+Uploads use the configured `batchSize` (20 by default), so 100 pending events produce five upload
+requests. Failed batches remain durable with incremented retry counts. Automatic requeueing and
+bounded exponential backoff arrive in Phase 4; Phase 3 deliberately does not retry in a tight loop.
 
 ## Sample app
 
@@ -122,10 +130,11 @@ placeholder values in Phase 5.
 
 1. ✅ SDK foundation — library, public API, sample shell
 2. ✅ Room-backed event queue and repository contracts
-3. Fake server, batching, and upload pipeline
+3. ✅ Fake server, batching, and upload pipeline
 4. Exponential retry and WorkManager scheduling
 5. Network awareness, user tools, statistics, and live dashboard
 6. Complete open-source documentation and GitHub Actions CI
 
 See the [Phase 1 Summary](docs/PHASE_1_SUMMARY.md) and
-[Phase 2 Summary](docs/PHASE_2_SUMMARY.md) for learning notes.
+[Phase 2 Summary](docs/PHASE_2_SUMMARY.md), and
+[Phase 3 Summary](docs/PHASE_3_SUMMARY.md) for learning notes.
