@@ -39,6 +39,24 @@ internal interface EventDao {
     @Query("SELECT COUNT(*) FROM events WHERE status = :status")
     fun observeCountByStatus(status: EventStatus): Flow<Int>
 
+    @Query(
+        """
+        SELECT
+            COUNT(*) AS totalCount,
+            COALESCE(SUM(CASE WHEN status = :pendingStatus THEN 1 ELSE 0 END), 0) AS pendingCount,
+            COALESCE(SUM(CASE WHEN status = :sendingStatus THEN 1 ELSE 0 END), 0) AS sendingCount,
+            COALESCE(SUM(CASE WHEN status = :sentStatus THEN 1 ELSE 0 END), 0) AS sentCount,
+            COALESCE(SUM(CASE WHEN status = :failedStatus THEN 1 ELSE 0 END), 0) AS failedCount
+        FROM events
+        """,
+    )
+    fun observeStatistics(
+        pendingStatus: EventStatus = EventStatus.PENDING,
+        sendingStatus: EventStatus = EventStatus.SENDING,
+        sentStatus: EventStatus = EventStatus.SENT,
+        failedStatus: EventStatus = EventStatus.FAILED,
+    ): Flow<EventStatisticsEntity>
+
     @Query("UPDATE events SET status = :status WHERE id IN (:ids)")
     suspend fun updateStatus(ids: List<String>, status: EventStatus): Int
 

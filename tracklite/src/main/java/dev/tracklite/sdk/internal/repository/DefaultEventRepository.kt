@@ -21,6 +21,17 @@ internal class DefaultEventRepository(
     override fun observeEvents(): Flow<List<QueuedEvent>> =
         eventQueue.observe().map { entities -> entities.map(eventMapper::toQueuedEvent) }
 
+    override fun observeStatistics(): Flow<EventStatistics> =
+        eventQueue.observeStatistics().map { statistics ->
+            EventStatistics(
+                totalCount = statistics.totalCount,
+                pendingCount = statistics.pendingCount,
+                sendingCount = statistics.sendingCount,
+                sentCount = statistics.sentCount,
+                failedCount = statistics.failedCount,
+            )
+        }
+
     override suspend fun markSending(eventIds: List<String>): Int =
         eventQueue.markSending(eventIds)
 

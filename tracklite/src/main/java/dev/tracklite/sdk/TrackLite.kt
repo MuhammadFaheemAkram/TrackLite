@@ -3,13 +3,22 @@ package dev.tracklite.sdk
 import android.content.Context
 import dev.tracklite.sdk.internal.TrackLiteManager
 import dev.tracklite.sdk.model.TrackLiteConfig
+import dev.tracklite.sdk.model.TrackLiteDebugState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** Stable, process-wide entry point for the TrackLite analytics SDK. */
 public object TrackLite {
     private val lock = Any()
+    private val uninitializedDebugState = MutableStateFlow(TrackLiteDebugState())
 
     @Volatile
     private var manager: TrackLiteManager? = null
+
+    /** Live read-only diagnostics for development dashboards. */
+    @get:JvmStatic
+    public val debugState: StateFlow<TrackLiteDebugState>
+        get() = manager?.debugState ?: uninitializedDebugState
 
     /** Initializes TrackLite. Repeated calls replace the previous SDK session. */
     @JvmStatic

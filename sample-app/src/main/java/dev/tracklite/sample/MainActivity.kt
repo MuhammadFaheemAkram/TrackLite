@@ -9,20 +9,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +37,9 @@ import androidx.compose.ui.unit.sp
 import dev.tracklite.sample.ui.theme.TrackLiteSampleTheme
 import dev.tracklite.sdk.TrackLite
 import dev.tracklite.sdk.model.TrackLiteConfig
+import dev.tracklite.sdk.model.TrackLiteDebugState
+import java.text.DateFormat
+import java.util.Date
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,11 +48,25 @@ class MainActivity : ComponentActivity() {
             context = applicationContext,
             config = TrackLiteConfig(apiKey = "demo_key", debugMode = true),
         )
+        TrackLite.track("home_screen_opened")
 
         enableEdgeToEdge()
         setContent {
             TrackLiteSampleTheme {
-                DashboardScreen(onTrackDemo = { TrackLite.track("demo_button_clicked") })
+                val debugState by TrackLite.debugState.collectAsState()
+                DashboardScreen(
+                    state = debugState,
+                    onTrackClick = { TrackLite.track("button_clicked") },
+                    onTrackPurchase = {
+                        TrackLite.track(
+                            eventName = "purchase",
+                            properties = mapOf("price" to "20", "currency" to "USD"),
+                        )
+                    },
+                    onSetUser = { TrackLite.setUserId("user_123") },
+                    onClearUser = TrackLite::clearUser,
+                    onFlush = TrackLite::flush,
+                )
             }
         }
     }
@@ -53,15 +74,21 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun DashboardScreen(
-    onTrackDemo: () -> Unit,
+    state: TrackLiteDebugState,
+    onTrackClick: () -> Unit,
+    onTrackPurchase: () -> Unit,
+    onSetUser: () -> Unit,
+    onClearUser: () -> Unit,
+    onFlush: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -70,35 +97,12 @@ private fun DashboardScreen(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Analytics SDK playground",
+                    text = "Live analytics SDK dashboard",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                ),
-                shape = RoundedCornerShape(24.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("SDK status", fontWeight = FontWeight.SemiBold)
-                        StatusPill()
-                    }
-                    Text(
-                        text = "Foundation ready. Persistent analytics arrive in the next phase.",
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
+            StatusCard(state)
 
             Text(
                 text = "Analytics dashboard",
@@ -109,33 +113,113 @@ private fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                MetricCard("Tracked", "—", Modifier.weight(1f))
-                MetricCard("Pending", "—", Modifier.weight(1f))
+                MetricCard("Tracked", state.totalEvents, Modifier.weight(1f))
+                MetricCard("Pending", state.pendingEvents, Modifier.weight(1f))
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                MetricCard("Sent", "—", Modifier.weight(1f))
-                MetricCard("Failed", "—", Modifier.weight(1f))
+                MetricCard("Sent", state.sentEvents, Modifier.weight(1f))
+                MetricCard("Failed", state.failedEvents, Modifier.weight(1f))
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = "Demo events",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Button(
+                    onClick = onTrackClick,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("Track click")
+                }
+                OutlinedButton(
+                    onClick = onTrackPurchase,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("Track purchase")
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onSetUser,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("Set user_123")
+                }
+                OutlinedButton(
+                    onClick = onClearUser,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text("Clear user")
+                }
+            }
             Button(
-                onClick = onTrackDemo,
+                onClick = onFlush,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
                 shape = RoundedCornerShape(16.dp),
             ) {
-                Text("Track demo event")
+                Text("Flush queued events")
             }
         }
     }
 }
 
 @Composable
-private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+private fun StatusCard(state: TrackLiteDebugState) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+        ),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("SDK status", fontWeight = FontWeight.SemiBold)
+                StatusPill(isOnline = state.isOnline)
+            }
+            StatusLine("Current user", state.currentUserId ?: "Anonymous")
+            StatusLine("Sending", state.sendingEvents.toString())
+            StatusLine("Last upload", formatUploadTime(state.lastUploadTimeMillis))
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: Long, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -143,7 +227,7 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(
-                text = value,
+                text = value.toString(),
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -157,25 +241,46 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun StatusPill() {
+private fun StatusPill(isOnline: Boolean) {
+    val background = if (isOnline) Color(0xFFDCFCE7) else Color(0xFFFFE4E6)
+    val foreground = if (isOnline) Color(0xFF166534) else Color(0xFF9F1239)
     Box(
         modifier = Modifier
-            .background(Color(0xFFDCFCE7), RoundedCornerShape(50))
+            .background(background, RoundedCornerShape(50))
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Text(
-            text = "Initialized",
-            color = Color(0xFF166534),
+            text = if (isOnline) "Online" else "Offline",
+            color = foreground,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
         )
     }
 }
 
+private fun formatUploadTime(timestampMillis: Long?): String =
+    timestampMillis?.let { DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it)) } ?: "Never"
+
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun DashboardPreview() {
     TrackLiteSampleTheme {
-        DashboardScreen(onTrackDemo = {})
+        DashboardScreen(
+            state = TrackLiteDebugState(
+                totalEvents = 24,
+                pendingEvents = 3,
+                sentEvents = 20,
+                failedEvents = 1,
+                currentUserId = "user_123",
+                lastUploadTimeMillis = System.currentTimeMillis(),
+                isOnline = true,
+                isInitialized = true,
+            ),
+            onTrackClick = {},
+            onTrackPurchase = {},
+            onSetUser = {},
+            onClearUser = {},
+            onFlush = {},
+        )
     }
 }

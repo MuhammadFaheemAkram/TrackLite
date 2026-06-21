@@ -4,11 +4,17 @@ import android.content.Context
 import android.util.Log
 import dev.tracklite.sdk.internal.database.TrackLiteDatabaseProvider
 import dev.tracklite.sdk.internal.mapper.EventMapper
+import dev.tracklite.sdk.internal.network.ConnectivityNetworkMonitor
+import dev.tracklite.sdk.internal.network.NetworkMonitor
 import dev.tracklite.sdk.internal.queue.RoomEventQueue
 import dev.tracklite.sdk.internal.repository.DefaultEventRepository
 import dev.tracklite.sdk.internal.repository.EventRepository
+import dev.tracklite.sdk.internal.repository.EventStatistics
+import dev.tracklite.sdk.internal.util.TrackLiteStateStore
+import dev.tracklite.sdk.internal.util.TrackLiteStateStoreProvider
 import dev.tracklite.sdk.internal.worker.UploadScheduler
 import dev.tracklite.sdk.model.TrackLiteConfig
+import dev.tracklite.sdk.model.TrackLiteDebugState
 import dev.tracklite.sdk.model.TrackLiteEvent
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -18,6 +24,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -31,15 +44,39 @@ internal class TrackLiteManager(
     private val config: TrackLiteConfig,
     private val repository: EventRepository = createRepository(context),
     private val uploadScheduler: UploadScheduler = UploadScheduler(context),
+    networkMonitor: NetworkMonitor = ConnectivityNetworkMonitor(context),
+    stateStore: TrackLiteStateStore = TrackLiteStateStoreProvider.get(context),
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val applicationContext = context.applicationContext
     private val stateLock = Any()
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val commandQueue = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
+    private val currentUserState = MutableStateFlow<String?>(null)
+    private val onlineState = networkMonitor.isOnline
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, false)
 
-    @Volatile
-    private var currentUserId: String? = null
+    val debugState: StateFlow<TrackLiteDebugState> = combine(
+        repository.observeStatistics(),
+        currentUserState,
+        stateStore.lastUploadTimeMillis,
+        onlineState,
+    ) { statistics, currentUserId, lastUploadTimeMillis, isOnline ->
+        statistics.toDebugState(
+            currentUserId = currentUserId,
+            lastUploadTimeMillis = lastUploadTimeMillis,
+            isOnline = isOnline,
+        )
+    }.stateIn(
+        scope = scope,
+        started = SharingStarted.Eagerly,
+        initialValue = EventStatistics.EMPTY.toDebugState(
+            currentUserId = null,
+            lastUploadTimeMillis = stateStore.lastUploadTimeMillis.value,
+            isOnline = false,
+        ),
+    )
 
     @Volatile
     private var closed: Boolean = false
@@ -57,6 +94,14 @@ internal class TrackLiteManager(
                 }
             }
         }
+        scope.launch {
+            onlineState
+                .filter { it }
+                .collect {
+                    uploadScheduler.enqueueImmediate(config)
+                    debug("Online; upload scheduled")
+                }
+        }
     }
 
     fun track(eventName: String, properties: Map<String, String>) {
@@ -67,7 +112,7 @@ internal class TrackLiteManager(
             id = UUID.randomUUID().toString(),
             eventName = eventName,
             timestamp = System.currentTimeMillis(),
-            userId = currentUserId,
+            userId = currentUserState.value,
             properties = properties.toMap(),
         )
         enqueueCommand {
@@ -79,17 +124,13 @@ internal class TrackLiteManager(
     fun setUserId(userId: String) {
         ensureActive()
         require(userId.isNotBlank()) { "userId must not be blank" }
-        synchronized(stateLock) {
-            currentUserId = userId
-        }
+        currentUserState.value = userId
         debug("User identified")
     }
 
     fun clearUser() {
         ensureActive()
-        synchronized(stateLock) {
-            currentUserId = null
-        }
+        currentUserState.value = null
         debug("User cleared")
     }
 
@@ -105,7 +146,7 @@ internal class TrackLiteManager(
         synchronized(stateLock) {
             if (closed) return
             closed = true
-            currentUserId = null
+            currentUserState.value = null
         }
         commandQueue.close()
         scope.cancel()
@@ -133,6 +174,22 @@ internal class TrackLiteManager(
             }
         }
     }
+
+    private fun EventStatistics.toDebugState(
+        currentUserId: String?,
+        lastUploadTimeMillis: Long?,
+        isOnline: Boolean,
+    ) = TrackLiteDebugState(
+        totalEvents = totalCount,
+        pendingEvents = pendingCount,
+        sendingEvents = sendingCount,
+        sentEvents = sentCount,
+        failedEvents = failedCount,
+        currentUserId = currentUserId,
+        lastUploadTimeMillis = lastUploadTimeMillis,
+        isOnline = isOnline,
+        isInitialized = true,
+    )
 
     private companion object {
         const val LOG_TAG = "TrackLite"

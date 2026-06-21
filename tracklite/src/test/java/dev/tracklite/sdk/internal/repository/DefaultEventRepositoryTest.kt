@@ -2,6 +2,7 @@ package dev.tracklite.sdk.internal.repository
 
 import app.cash.turbine.test
 import dev.tracklite.sdk.internal.database.EventEntity
+import dev.tracklite.sdk.internal.database.EventStatisticsEntity
 import dev.tracklite.sdk.internal.database.EventStatus
 import dev.tracklite.sdk.internal.mapper.EventMapper
 import dev.tracklite.sdk.internal.mapper.JsonEventPayloadCodec
@@ -58,6 +59,24 @@ class DefaultEventRepositoryTest {
             assertEquals(EventStatus.FAILED, queuedEvent.status)
             assertEquals(3, queuedEvent.retryCount)
             assertEquals(testEvent(), queuedEvent.event)
+            awaitComplete()
+        }
+    }
+
+    @Test
+    fun `statistics flow maps database aggregate`() = runTest {
+        every { queue.observeStatistics() } returns flowOf(
+            EventStatisticsEntity(
+                totalCount = 10,
+                pendingCount = 2,
+                sendingCount = 1,
+                sentCount = 6,
+                failedCount = 1,
+            ),
+        )
+
+        repository.observeStatistics().test {
+            assertEquals(EventStatistics(10, 2, 1, 6, 1), awaitItem())
             awaitComplete()
         }
     }

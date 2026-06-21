@@ -3,6 +3,7 @@ package dev.tracklite.sdk.internal.queue
 import dev.tracklite.sdk.internal.database.EventDao
 import dev.tracklite.sdk.internal.database.EventEntity
 import dev.tracklite.sdk.internal.database.EventStatus
+import dev.tracklite.sdk.internal.database.EventStatisticsEntity
 import kotlinx.coroutines.flow.Flow
 
 internal class RoomEventQueue(
@@ -18,6 +19,8 @@ internal class RoomEventQueue(
     }
 
     override fun observe(): Flow<List<EventEntity>> = eventDao.observeEvents()
+
+    override fun observeStatistics(): Flow<EventStatisticsEntity> = eventDao.observeStatistics()
 
     override suspend fun markSending(ids: List<String>): Int =
         updateStatus(ids, EventStatus.SENDING)

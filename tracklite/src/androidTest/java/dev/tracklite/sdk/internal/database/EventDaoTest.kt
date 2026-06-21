@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -109,6 +110,22 @@ class EventDaoTest {
             assertEquals("event-1", awaitItem().single().id)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun statisticsFlowCountsEveryDeliveryState() = runTest {
+        dao.insert(event(id = "pending", status = EventStatus.PENDING))
+        dao.insert(event(id = "sending", status = EventStatus.SENDING))
+        dao.insert(event(id = "sent", status = EventStatus.SENT))
+        dao.insert(event(id = "failed", status = EventStatus.FAILED))
+
+        val statistics = dao.observeStatistics().first()
+
+        assertEquals(4L, statistics.totalCount)
+        assertEquals(1L, statistics.pendingCount)
+        assertEquals(1L, statistics.sendingCount)
+        assertEquals(1L, statistics.sentCount)
+        assertEquals(1L, statistics.failedCount)
     }
 
     private fun event(

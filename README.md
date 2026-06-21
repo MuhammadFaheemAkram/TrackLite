@@ -4,8 +4,9 @@ TrackLite is a production-inspired Android analytics SDK built as a learning-foc
 library. It explores the design choices behind tools such as Firebase Analytics, Mixpanel,
 Amplitude, and PostHog without depending on a real analytics backend.
 
-> **Project status:** Phase 4 — reliable background delivery. WorkManager owns immediate and
-> periodic uploads with network constraints, bounded retries, and exponential backoff.
+> **Project status:** Phase 5 — observable SDK tools. TrackLite now includes connectivity-aware
+> scheduling, live queue statistics, user state, persisted upload timestamps, and a real sample
+> dashboard.
 
 ## Why TrackLite exists
 
@@ -35,6 +36,12 @@ visible in a focused portfolio project.
 - Connected-network WorkManager constraints
 - Configurable retry cap with durable per-event retry counts
 - Exponential 1 → 2 → 4 → 8 minute retry policy
+- Real connectivity monitoring plus a deterministic fake monitor for tests
+- Online-triggered upload scheduling in addition to WorkManager constraints
+- Read-only `StateFlow` debug state for queue statistics and SDK status
+- User identification and clearing reflected in future events and live state
+- Persisted last-upload time across SDK/process recreation
+- Live Compose dashboard with tracking, purchase, user, and flush actions
 - JVM tests plus Room instrumentation tests on Android SQLite
 
 ## Project structure
@@ -83,6 +90,15 @@ TrackLite.track(
 TrackLite.flush()
 ```
 
+Development dashboards can observe SDK state without accessing internal storage:
+
+```kotlin
+val state: StateFlow<TrackLiteDebugState> = TrackLite.debugState
+```
+
+The state reports total, pending, sending, sent, and failed counts plus the current user, network
+status, initialization status, and last upload timestamp.
+
 Call `TrackLite.clearUser()` when a user signs out and `TrackLite.shutdown()` when the SDK session
 should release its resources. Calls other than `initialize` require an active SDK session.
 
@@ -99,6 +115,8 @@ Repository → Room queue → WorkManager → UploadWorker
      ✅            ✅           ✅             ✅
                                                 ↓
                                    Upload manager → fake API
+                                                ↓
+                                   TrackLiteDebugState → sample UI
 ```
 
 Only the facade, configuration, and event model are public. Storage, networking, scheduling, and
@@ -111,6 +129,8 @@ context, and queues a Room insert. The event enters the database as `PENDING`. `
 enqueues unique immediate WorkManager work after earlier SDK commands reach Room. The worker
 requeues eligible failures, splits a finite snapshot into configured batches, and records `SENT` or
 `FAILED`. Initialization also updates a unique periodic request using `flushIntervalMinutes`.
+When validated connectivity returns, TrackLite schedules unique immediate work; the connected
+constraint remains the final guard before execution.
 
 ## Retry and batching strategy
 
@@ -123,9 +143,10 @@ times because WorkManager cooperates with system scheduling and constraints.
 
 ## Sample app
 
-Open the `sample-app` run configuration in Android Studio. Its dashboard confirms SDK
-initialization and exposes a **Track demo event** action. Live queue statistics replace the
-placeholder values in Phase 5.
+Open the `sample-app` run configuration in Android Studio. Its live dashboard displays tracked,
+pending, sent, and failed event totals, current user, sending count, connectivity, and last upload
+time. Actions demonstrate screen, button-click, purchase, user identification, clear-user, and
+manual flush behavior.
 
 ## Build and test
 
@@ -141,10 +162,11 @@ placeholder values in Phase 5.
 2. ✅ Room-backed event queue and repository contracts
 3. ✅ Fake server, batching, and upload pipeline
 4. ✅ Exponential retry and WorkManager scheduling
-5. Network awareness, user tools, statistics, and live dashboard
+5. ✅ Network awareness, user tools, statistics, and live dashboard
 6. Complete open-source documentation and GitHub Actions CI
 
 See the [Phase 1 Summary](docs/PHASE_1_SUMMARY.md) and
 [Phase 2 Summary](docs/PHASE_2_SUMMARY.md), and
 [Phase 3 Summary](docs/PHASE_3_SUMMARY.md), and
-[Phase 4 Summary](docs/PHASE_4_SUMMARY.md) for learning notes.
+[Phase 4 Summary](docs/PHASE_4_SUMMARY.md), and
+[Phase 5 Summary](docs/PHASE_5_SUMMARY.md) for learning notes.

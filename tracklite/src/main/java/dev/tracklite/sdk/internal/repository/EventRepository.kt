@@ -11,6 +11,8 @@ internal interface EventRepository {
 
     fun observeEvents(): Flow<List<QueuedEvent>>
 
+    fun observeStatistics(): Flow<EventStatistics>
+
     suspend fun markSending(eventIds: List<String>): Int
 
     suspend fun markSent(eventIds: List<String>): Int

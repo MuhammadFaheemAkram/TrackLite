@@ -10,6 +10,7 @@ import dev.tracklite.sdk.internal.database.EventEntity
 import dev.tracklite.sdk.internal.database.EventStatus
 import dev.tracklite.sdk.internal.database.TrackLiteDatabase
 import dev.tracklite.sdk.internal.database.TrackLiteDatabaseProvider
+import dev.tracklite.sdk.internal.util.TrackLiteStateStoreProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,6 +27,7 @@ class UploadWorkerTest {
     fun setUp() = runBlocking {
         context = ApplicationProvider.getApplicationContext()
         TrackLiteDatabaseProvider.resetForTests()
+        TrackLiteStateStoreProvider.resetForTests(context)
         database = TrackLiteDatabaseProvider.get(context)
         database.eventDao().deleteAll()
     }
@@ -33,6 +35,7 @@ class UploadWorkerTest {
     @After
     fun tearDown() {
         TrackLiteDatabaseProvider.resetForTests()
+        TrackLiteStateStoreProvider.resetForTests(context)
     }
 
     @Test
@@ -44,6 +47,8 @@ class UploadWorkerTest {
         assertResultType(ListenableWorker.Result.success(), result)
         assertEquals(EventStatus.SENT, database.eventDao().getEvent(EVENT_ID)?.status)
         assertEquals(1, result.outputData.getInt(UploadWorker.KEY_SENT_COUNT, -1))
+        val lastUploadTime = TrackLiteStateStoreProvider.get(context).lastUploadTimeMillis.value
+        assertEquals(true, lastUploadTime != null && lastUploadTime > 0)
     }
 
     @Test

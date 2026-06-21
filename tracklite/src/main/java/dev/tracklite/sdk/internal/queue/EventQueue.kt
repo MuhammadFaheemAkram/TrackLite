@@ -1,6 +1,7 @@
 package dev.tracklite.sdk.internal.queue
 
 import dev.tracklite.sdk.internal.database.EventEntity
+import dev.tracklite.sdk.internal.database.EventStatisticsEntity
 import kotlinx.coroutines.flow.Flow
 
 internal interface EventQueue {
@@ -9,6 +10,8 @@ internal interface EventQueue {
     suspend fun pending(limit: Int): List<EventEntity>
 
     fun observe(): Flow<List<EventEntity>>
+
+    fun observeStatistics(): Flow<EventStatisticsEntity>
 
     suspend fun markSending(ids: List<String>): Int
 

@@ -10,6 +10,7 @@ import dev.tracklite.sdk.internal.mapper.EventMapper
 import dev.tracklite.sdk.internal.network.FakeAnalyticsApi
 import dev.tracklite.sdk.internal.queue.RoomEventQueue
 import dev.tracklite.sdk.internal.repository.DefaultEventRepository
+import dev.tracklite.sdk.internal.util.TrackLiteStateStoreProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,6 +38,11 @@ internal class UploadWorker(
                 ),
                 batchSize = config.batchSize,
             ).uploadPendingEvents()
+
+            if (summary.attemptedCount > 0) {
+                TrackLiteStateStoreProvider.get(applicationContext)
+                    .recordUpload(System.currentTimeMillis())
+            }
 
             val output = Data.Builder()
                 .putInt(KEY_SENT_COUNT, summary.sentCount)
