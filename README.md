@@ -1,73 +1,83 @@
 # TrackLite
 
-TrackLite is a production-inspired Android analytics SDK built as a learning-focused, reusable
-library. It explores the design choices behind tools such as Firebase Analytics, Mixpanel,
-Amplitude, and PostHog without depending on a real analytics backend.
+TrackLite is a production-inspired Android analytics SDK built as a reusable library and learning
+reference. It demonstrates the architecture behind event collection tools such as Firebase
+Analytics, Mixpanel, Amplitude, and PostHog while using a configurable fake backend.
 
-> **Project status:** Phase 5 — observable SDK tools. TrackLite now includes connectivity-aware
-> scheduling, live queue statistics, user state, persisted upload timestamps, and a real sample
-> dashboard.
+The project is intentionally split into an independent Android library and a Compose sample app.
+Host applications interact with a small public facade; Room, WorkManager, networking, retries, and
+diagnostics remain internal.
 
 ## Why TrackLite exists
 
-Analytics SDKs are compact systems with interesting constraints: their API must be effortless for
-host apps, events must survive process death and unreliable networks, background work must respect
-Android limits, and implementation details must remain private. TrackLite makes those decisions
-visible in a focused portfolio project.
+Analytics SDKs are compact reliability systems. Their API must be easy to call from anywhere,
+events must survive process death and unreliable networks, background work must respect Android
+limits, and implementation details must evolve without breaking host apps. TrackLite makes those
+tradeoffs visible in a focused, testable codebase.
 
-## Current features
+## Features
 
-- Independent Android library module with a minimal public API
-- Validated SDK configuration and public event model
-- Internal manager hidden behind a process-wide facade
-- Compose sample app that consumes the library through a Gradle project dependency
-- Placeholder analytics dashboard and demo event action
+- Minimal process-wide API: initialize, track, flush, identify, clear, and shut down
+- Independent Android library module with a Compose integration sample
 - Room-backed event queue with exported versioned schema
-- JSON property payloads and explicit delivery status
-- Ordered pending-event reads and observable queue state with `Flow`
-- Repository and queue boundaries ready for the upload pipeline
-- Configurable event batching (`20` events by default)
-- Fake analytics API with artificial latency and configurable failure rate
-- DTO mapping isolated from public and persistence models
-- Serialized SDK commands so `track()` calls complete before a following `flush()`
-- All-or-retry batch acknowledgement with `SENDING`, `SENT`, and `FAILED` transitions
-- Immediate one-time uploads triggered by `TrackLite.flush()`
-- Unique periodic uploads configured at SDK initialization
-- Connected-network WorkManager constraints
-- Configurable retry cap with durable per-event retry counts
-- Exponential 1 → 2 → 4 → 8 minute retry policy
-- Real connectivity monitoring plus a deterministic fake monitor for tests
-- Online-triggered upload scheduling in addition to WorkManager constraints
-- Read-only `StateFlow` debug state for queue statistics and SDK status
-- User identification and clearing reflected in future events and live state
-- Persisted last-upload time across SDK/process recreation
-- Live Compose dashboard with tracking, purchase, user, and flush actions
-- JVM tests plus Room instrumentation tests on Android SQLite
+- Immutable events with JSON properties and user snapshots
+- `PENDING`, `SENDING`, `SENT`, and `FAILED` delivery states
+- Configurable bounded batching
+- Fake analytics API with latency and failure simulation
+- Complete-batch acknowledgement and at-least-once retry safety
+- WorkManager one-time and periodic uploads with connected-network constraints
+- Configurable retry cap and exponential 1 → 2 → 4 → 8 minute backoff
+- Recovery for interrupted `SENDING` batches
+- Real and fake network monitor implementations
+- Live `StateFlow` diagnostics and persisted last-upload metadata
+- Compose dashboard for tracking, purchases, users, queue metrics, and flushes
+- JVM, Room, worker, Flow, and Compose instrumentation tests
+- GitHub Actions build and emulator CI
+
+## Requirements
+
+- Android min SDK 24
+- Android compile SDK 36.1
+- Java 11-compatible bytecode
+- Kotlin/Android host project
 
 ## Project structure
 
 ```text
 TrackLite/
-├── tracklite/      # Reusable Android library
-├── sample-app/     # Compose integration example
-└── docs/           # Architecture and phase learning notes
+├── tracklite/                  # Reusable Android SDK (AAR)
+│   ├── schemas/                # Versioned Room schemas
+│   └── src/
+├── sample-app/                 # Compose integration and dashboard
+├── docs/                       # Design, architecture, testing, and phase notes
+└── .github/                    # CI and contribution templates
 ```
 
-The sample app is a client of `:tracklite`; the library never depends on the sample.
+The dependency direction is one-way: `sample-app` depends on `tracklite`; the SDK never depends on
+the sample.
 
 ## Installation
 
-During local development, add the library module to an Android app:
+For source-based integration, include the module and add the dependency:
 
 ```kotlin
+// settings.gradle.kts
+include(":tracklite")
+```
+
+```kotlin
+// app/build.gradle.kts
 dependencies {
     implementation(project(":tracklite"))
 }
 ```
 
-Publication coordinates will be introduced in a future release phase.
+To consume a local AAR, build `:tracklite:assembleRelease` and use the artifact under
+`tracklite/build/outputs/aar/`. Maven publication is listed on the roadmap.
 
-## Usage
+## Quick start
+
+Initialize once from `Application.onCreate()` or another process-level entry point:
 
 ```kotlin
 import dev.tracklite.sdk.TrackLite
@@ -77,96 +87,154 @@ TrackLite.initialize(
     context = applicationContext,
     config = TrackLiteConfig(
         apiKey = "demo_key",
+        batchSize = 20,
+        flushIntervalMinutes = 15,
         maxRetryCount = 4,
         debugMode = true,
     ),
 )
-
-TrackLite.setUserId("user_123")
-TrackLite.track(
-    eventName = "screen_opened",
-    properties = mapOf("screen" to "Home"),
-)
-TrackLite.flush()
 ```
+
+Track events with or without properties:
+
+```kotlin
+TrackLite.track("button_clicked")
+
+TrackLite.track(
+    eventName = "purchase",
+    properties = mapOf(
+        "price" to "20",
+        "currency" to "USD",
+    ),
+)
+```
+
+Associate future events with a user and request a durable immediate upload:
+
+```kotlin
+TrackLite.setUserId("user_123")
+TrackLite.flush()
+
+TrackLite.clearUser() // Call on sign-out.
+TrackLite.shutdown()  // Cancels this SDK session and scheduled TrackLite work.
+```
+
+Calls other than `initialize` require an active SDK session. Event names, user IDs, API keys,
+batch sizes, periodic intervals, and retry limits are validated early.
+
+## Debug state
 
 Development dashboards can observe SDK state without accessing internal storage:
 
 ```kotlin
+import dev.tracklite.sdk.TrackLite
+import dev.tracklite.sdk.model.TrackLiteDebugState
+import kotlinx.coroutines.flow.StateFlow
+
 val state: StateFlow<TrackLiteDebugState> = TrackLite.debugState
 ```
 
-The state reports total, pending, sending, sent, and failed counts plus the current user, network
-status, initialization status, and last upload timestamp.
-
-Call `TrackLite.clearUser()` when a user signs out and `TrackLite.shutdown()` when the SDK session
-should release its resources. Calls other than `initialize` require an active SDK session.
+The state reports total, pending, sending, sent, and failed event counts plus current user,
+validated connectivity, initialization status, and last upload time.
 
 ## Architecture overview
 
 ```text
 Host application
       ↓
-TrackLite public facade
+TrackLite facade
       ↓
-Internal TrackLiteManager
+TrackLiteManager ───────→ TrackLiteDebugState ───────→ Sample dashboard
+      ↓                            ↑
+Repository ← statistics Flow ─ Room queue
+      ↑                            ↓
+UploadWorker ← WorkManager ← immediate / periodic / online trigger
       ↓
-Repository → Room queue → WorkManager → UploadWorker
-     ✅            ✅           ✅             ✅
-                                                ↓
-                                   Upload manager → fake API
-                                                ↓
-                                   TrackLiteDebugState → sample UI
+EventUploadManager → EventBatcher → AnalyticsApi → FakeAnalyticsApi
 ```
 
-Only the facade, configuration, and event model are public. Storage, networking, scheduling, and
-delivery will remain implementation details so they can evolve without breaking integrations.
+Only `TrackLite`, `TrackLiteConfig`, `TrackLiteEvent`, and `TrackLiteDebugState` are public. See
+[Architecture](docs/ARCHITECTURE.md) and [SDK Design](docs/SDK_DESIGN.md) for detailed boundaries and
+decisions.
 
 ## Event lifecycle
 
-`TrackLite.track()` validates and creates an immutable event, snapshots its user and property
-context, and queues a Room insert. The event enters the database as `PENDING`. `TrackLite.flush()`
-enqueues unique immediate WorkManager work after earlier SDK commands reach Room. The worker
-requeues eligible failures, splits a finite snapshot into configured batches, and records `SENT` or
-`FAILED`. Initialization also updates a unique periodic request using `flushIntervalMinutes`.
-When validated connectivity returns, TrackLite schedules unique immediate work; the connected
-constraint remains the final guard before execution.
+1. `track()` validates input and snapshots ID, timestamp, user, and properties.
+2. A FIFO SDK command queue persists the event to Room as `PENDING` off the main thread.
+3. Periodic, manual, or connectivity-triggered WorkManager work waits for network connectivity.
+4. The worker recovers interrupted work and requeues eligible failures.
+5. Pending events are split into configured batches and marked `SENDING`.
+6. Complete server acknowledgement marks the batch `SENT`.
+7. Rejection, partial acknowledgement, or transport failure marks the batch `FAILED` and
+   increments retry counts.
 
-## Retry and batching strategy
+Events are never deleted merely because an upload failed. See [Event Pipeline](docs/EVENT_PIPELINE.md).
 
-Uploads use the configured `batchSize` (20 by default), so 100 pending events produce five upload
-requests. A failed batch increments each event's `retryCount`. While that value is below
-`maxRetryCount`, the worker returns `Result.retry()` and WorkManager applies one-minute exponential
-backoff: approximately 1, 2, 4, then 8 minutes. Exhausted events remain `FAILED` for diagnosis and
-the work returns a terminal failure instead of looping forever. Android may defer exact execution
-times because WorkManager cooperates with system scheduling and constraints.
+## Batching strategy
+
+`batchSize` defaults to 20. A finite pending snapshot prevents an upload run from growing forever
+while producers continue tracking. For example, 100 pending events produce five requests of 20.
+The next scheduled run handles events created after the snapshot.
+
+## Retry strategy
+
+Failed events remain durable. While an event's `retryCount` is below `maxRetryCount`, the worker
+returns `Result.retry()` and WorkManager applies exponential backoff from a one-minute base:
+approximately 1, 2, 4, then 8 minutes. Exhausted events remain `FAILED` for diagnostics, and the
+work returns a terminal result instead of hot-looping. Exact execution time is controlled by
+Android scheduling and constraints. See [Retry Strategy](docs/RETRY_STRATEGY.md).
 
 ## Sample app
 
-Open the `sample-app` run configuration in Android Studio. Its live dashboard displays tracked,
-pending, sent, and failed event totals, current user, sending count, connectivity, and last upload
-time. Actions demonstrate screen, button-click, purchase, user identification, clear-user, and
-manual flush behavior.
+Run the `sample-app` configuration in Android Studio. The dashboard demonstrates:
+
+- automatic home-screen tracking;
+- button-click and purchase events;
+- setting and clearing `user_123`;
+- manual flush scheduling;
+- total, pending, sending, sent, and failed counts;
+- connectivity and last upload time.
+
+The sample is a consumer demonstration, not part of the SDK artifact.
 
 ## Build and test
 
 ```bash
+# Fast verification
 ./gradlew :tracklite:testDebugUnitTest :sample-app:testDebugUnitTest
+./gradlew :tracklite:lintDebug :sample-app:lintDebug
 ./gradlew :tracklite:assembleDebug :sample-app:assembleDebug
-./gradlew :tracklite:connectedDebugAndroidTest
+
+# Requires a running emulator or device
+./gradlew :tracklite:connectedDebugAndroidTest :sample-app:connectedDebugAndroidTest
 ```
+
+See [Testing](docs/TESTING.md) for the test matrix and CI behavior.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [SDK Design](docs/SDK_DESIGN.md)
+- [Event Pipeline](docs/EVENT_PIPELINE.md)
+- [Retry Strategy](docs/RETRY_STRATEGY.md)
+- [Testing](docs/TESTING.md)
+- [Roadmap](docs/ROADMAP.md)
+- Phase learning summaries: [1](docs/PHASE_1_SUMMARY.md), [2](docs/PHASE_2_SUMMARY.md),
+  [3](docs/PHASE_3_SUMMARY.md), [4](docs/PHASE_4_SUMMARY.md),
+  [5](docs/PHASE_5_SUMMARY.md), [6](docs/PHASE_6_SUMMARY.md)
 
 ## Roadmap
 
-1. ✅ SDK foundation — library, public API, sample shell
-2. ✅ Room-backed event queue and repository contracts
-3. ✅ Fake server, batching, and upload pipeline
-4. ✅ Exponential retry and WorkManager scheduling
-5. ✅ Network awareness, user tools, statistics, and live dashboard
-6. Complete open-source documentation and GitHub Actions CI
+The six showcase phases are complete. Future work includes a real HTTP transport, Maven Central
+publication, retention cleanup, server-directed retries, migration fixtures, and richer diagnostics.
+See the full [Roadmap](docs/ROADMAP.md).
 
-See the [Phase 1 Summary](docs/PHASE_1_SUMMARY.md) and
-[Phase 2 Summary](docs/PHASE_2_SUMMARY.md), and
-[Phase 3 Summary](docs/PHASE_3_SUMMARY.md), and
-[Phase 4 Summary](docs/PHASE_4_SUMMARY.md), and
-[Phase 5 Summary](docs/PHASE_5_SUMMARY.md) for learning notes.
+## Contributing and security
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening a pull request. Report vulnerabilities using
+the private process in [SECURITY.md](SECURITY.md).
+
+## License
+
+TrackLite is available under the [MIT License](LICENSE).

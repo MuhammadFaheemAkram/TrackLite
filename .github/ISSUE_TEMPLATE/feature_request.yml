@@ -1,0 +1,34 @@
+name: Feature request
+description: Propose a focused SDK or sample improvement
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What integration or reliability problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Include public API impact and alternatives considered.
+    validations:
+      required: true
+  - type: textarea
+    id: tradeoffs
+    attributes:
+      label: Reliability and compatibility tradeoffs
+      description: Consider persistence, delivery guarantees, Android limits, and migrations.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and the roadmap.
+          required: true
+        - label: I understand that public API additions require strong justification.
+          required: true
