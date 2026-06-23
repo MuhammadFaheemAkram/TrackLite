@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.tracklite.sdk"
+    namespace = "bitfuse.tracklite.sdk"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1

@@ -72,16 +72,16 @@ FAILED + retryCount increment
 
 ## Important Files Added
 
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/network/AnalyticsApi.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/network/FakeAnalyticsApi.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/network/EventDto.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/network/UploadResponse.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/mapper/EventDtoMapper.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/queue/EventBatcher.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/dispatcher/EventUploadManager.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/dispatcher/UploadSummary.kt`
-- `tracklite/src/test/java/dev/tracklite/sdk/internal/dispatcher/EventUploadManagerTest.kt`
-- `tracklite/src/androidTest/java/dev/tracklite/sdk/internal/dispatcher/EventUploadManagerIntegrationTest.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/network/AnalyticsApi.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/network/FakeAnalyticsApi.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/network/EventDto.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/network/UploadResponse.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/mapper/EventDtoMapper.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/queue/EventBatcher.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/dispatcher/EventUploadManager.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/dispatcher/UploadSummary.kt`
+- `tracklite/src/test/java/bitfuse/tracklite/sdk/internal/dispatcher/EventUploadManagerTest.kt`
+- `tracklite/src/androidTest/java/bitfuse/tracklite/sdk/internal/dispatcher/EventUploadManagerIntegrationTest.kt`
 
 ## Important Classes Added
 

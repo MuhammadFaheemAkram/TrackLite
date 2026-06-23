@@ -72,16 +72,16 @@ dashboard updates reactively
 
 ## Important Files Added
 
-- `tracklite/src/main/java/dev/tracklite/sdk/model/TrackLiteDebugState.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/network/NetworkMonitor.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/network/ConnectivityNetworkMonitor.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/network/FakeNetworkMonitor.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/database/EventStatisticsEntity.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/repository/EventStatistics.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/util/TrackLiteStateStore.kt`
-- `tracklite/src/test/java/dev/tracklite/sdk/internal/network/FakeNetworkMonitorTest.kt`
-- `tracklite/src/androidTest/java/dev/tracklite/sdk/internal/util/TrackLiteStateStoreTest.kt`
-- `sample-app/src/androidTest/java/dev/tracklite/sample/DashboardScreenTest.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/model/TrackLiteDebugState.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/network/NetworkMonitor.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/network/ConnectivityNetworkMonitor.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/network/FakeNetworkMonitor.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/database/EventStatisticsEntity.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/repository/EventStatistics.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/util/TrackLiteStateStore.kt`
+- `tracklite/src/test/java/bitfuse/tracklite/sdk/internal/network/FakeNetworkMonitorTest.kt`
+- `tracklite/src/androidTest/java/bitfuse/tracklite/sdk/internal/util/TrackLiteStateStoreTest.kt`
+- `sample-app/src/androidTest/java/bitfuse/tracklite/sample/DashboardScreenTest.kt`
 
 ## Important Classes Added
 

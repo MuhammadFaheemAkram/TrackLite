@@ -63,16 +63,16 @@ that ordered list in upload batches and transition records through delivery stat
 
 ## Important Files Added
 
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/database/EventEntity.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/database/EventDao.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/database/TrackLiteDatabase.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/queue/EventQueue.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/queue/RoomEventQueue.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/repository/EventRepository.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/repository/DefaultEventRepository.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/mapper/EventMapper.kt`
-- `tracklite/schemas/dev.tracklite.sdk.internal.database.TrackLiteDatabase/1.json`
-- `tracklite/src/androidTest/java/dev/tracklite/sdk/internal/database/EventDaoTest.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/database/EventEntity.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/database/EventDao.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/database/TrackLiteDatabase.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/queue/EventQueue.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/queue/RoomEventQueue.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/repository/EventRepository.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/repository/DefaultEventRepository.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/mapper/EventMapper.kt`
+- `tracklite/schemas/bitfuse.tracklite.sdk.internal.database.TrackLiteDatabase/1.json`
+- `tracklite/src/androidTest/java/bitfuse/tracklite/sdk/internal/database/EventDaoTest.kt`
 
 ## Important Classes Added
 

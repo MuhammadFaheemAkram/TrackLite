@@ -79,13 +79,13 @@ success ───────────────→ SENT → Result.success
 
 ## Important Files Added
 
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/retry/ExponentialBackoffRetryPolicy.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/worker/UploadWorker.kt`
-- `tracklite/src/main/java/dev/tracklite/sdk/internal/worker/UploadScheduler.kt`
-- `tracklite/src/test/java/dev/tracklite/sdk/internal/retry/ExponentialBackoffRetryPolicyTest.kt`
-- `tracklite/src/test/java/dev/tracklite/sdk/internal/worker/UploadSchedulerTest.kt`
-- `tracklite/src/test/java/dev/tracklite/sdk/internal/TrackLiteManagerTest.kt`
-- `tracklite/src/androidTest/java/dev/tracklite/sdk/internal/worker/UploadWorkerTest.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/retry/ExponentialBackoffRetryPolicy.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/worker/UploadWorker.kt`
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/internal/worker/UploadScheduler.kt`
+- `tracklite/src/test/java/bitfuse/tracklite/sdk/internal/retry/ExponentialBackoffRetryPolicyTest.kt`
+- `tracklite/src/test/java/bitfuse/tracklite/sdk/internal/worker/UploadSchedulerTest.kt`
+- `tracklite/src/test/java/bitfuse/tracklite/sdk/internal/TrackLiteManagerTest.kt`
+- `tracklite/src/androidTest/java/bitfuse/tracklite/sdk/internal/worker/UploadWorkerTest.kt`
 
 ## Important Classes Added
 

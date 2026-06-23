@@ -53,9 +53,9 @@ durability and keeps that future behavior behind the manager boundary.
 
 - `tracklite/build.gradle.kts` — Android library configuration.
 - `tracklite/src/main/AndroidManifest.xml` — minimal library manifest.
-- `tracklite/src/main/java/dev/tracklite/sdk/TrackLite.kt` — public SDK facade.
+- `tracklite/src/main/java/bitfuse/tracklite/sdk/TrackLite.kt` — public SDK facade.
 - `sample-app/build.gradle.kts` — consuming application configuration.
-- `sample-app/src/main/java/dev/tracklite/sample/MainActivity.kt` — sample integration and dashboard.
+- `sample-app/src/main/java/bitfuse/tracklite/sample/MainActivity.kt` — sample integration and dashboard.
 - `README.md` — setup, usage, architecture, and roadmap.
 
 ## Important Classes Added

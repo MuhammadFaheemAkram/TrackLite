@@ -80,8 +80,8 @@ To consume a local AAR, build `:tracklite:assembleRelease` and use the artifact 
 Initialize once from `Application.onCreate()` or another process-level entry point:
 
 ```kotlin
-import dev.tracklite.sdk.TrackLite
-import dev.tracklite.sdk.model.TrackLiteConfig
+import bitfuse.tracklite.sdk.TrackLite
+import bitfuse.tracklite.sdk.model.TrackLiteConfig
 
 TrackLite.initialize(
     context = applicationContext,
@@ -127,8 +127,8 @@ batch sizes, periodic intervals, and retry limits are validated early.
 Development dashboards can observe SDK state without accessing internal storage:
 
 ```kotlin
-import dev.tracklite.sdk.TrackLite
-import dev.tracklite.sdk.model.TrackLiteDebugState
+import bitfuse.tracklite.sdk.TrackLite
+import bitfuse.tracklite.sdk.model.TrackLiteDebugState
 import kotlinx.coroutines.flow.StateFlow
 
 val state: StateFlow<TrackLiteDebugState> = TrackLite.debugState
